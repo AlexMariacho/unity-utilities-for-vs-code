@@ -1,0 +1,96 @@
+{
+  "name": "unity-for-vscode",
+  "displayName": "Unity for VS Code",
+  "description": "Rider-like Unity integration: Unity event functions, import completion with auto-using, asset usages of scripts in scenes and prefabs.",
+  "version": "0.1.0",
+  "publisher": "babushkin",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Snippets",
+    "Other"
+  ],
+  "keywords": [
+    "unity",
+    "unity3d",
+    "csharp",
+    "gamedev"
+  ],
+  "main": "./out/src/extension.js",
+  "activationEvents": [
+    "workspaceContains:ProjectSettings/ProjectVersion.txt",
+    "workspaceContains:*/ProjectSettings/ProjectVersion.txt"
+  ],
+  "contributes": {
+    "snippets": [
+      {
+        "language": "csharp",
+        "path": "./snippets/unity.code-snippets"
+      }
+    ],
+    "commands": [
+      {
+        "command": "unityForVSCode.reindex",
+        "title": "Unity: Rebuild Indexes"
+      },
+      {
+        "command": "unityForVSCode.showAssetUsages",
+        "title": "Unity: Show Asset Usages of Current Script"
+      }
+    ],
+    "configuration": {
+      "title": "Unity for VS Code",
+      "properties": {
+        "unityForVSCode.typeCompletion.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Suggest types from all referenced assemblies and project sources, adding the missing `using` directive on accept."
+        },
+        "unityForVSCode.typeCompletion.includeImported": {
+          "type": "boolean",
+          "default": false,
+          "description": "Also suggest types whose namespace is already imported (normally the C# language server already does this)."
+        },
+        "unityForVSCode.eventFunctions.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Suggest Unity event functions (Update, OnTriggerEnter, ...) inside MonoBehaviour, ScriptableObject, Editor and other Unity classes."
+        },
+        "unityForVSCode.eventFunctions.accessModifier": {
+          "type": "string",
+          "enum": [
+            "private",
+            "protected",
+            "none"
+          ],
+          "default": "private",
+          "description": "Access modifier used when generating Unity event functions."
+        },
+        "unityForVSCode.assetUsages.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Index scenes, prefabs and assets in the background and show where scripts are used (CodeLens)."
+        },
+        "unityForVSCode.editorPath": {
+          "type": "string",
+          "default": "",
+          "description": "Path to the Unity Editor folder (containing Editor/Data/Managed). Used only when Unity has not generated .csproj files yet."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "test": "npm run compile && node --test \"out/test/**/*.test.js\"",
+    "package": "vsce package"
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.0",
+    "@types/vscode": "^1.90.0",
+    "typescript": "^5.5.0"
+  }
+}

@@ -1,0 +1,138 @@
+{
+  "MonoBehaviour class": {
+    "prefix": ["monobehaviour", "mb"],
+    "description": "Unity MonoBehaviour script named after the file",
+    "body": [
+      "using UnityEngine;",
+      "",
+      "public class ${1:$TM_FILENAME_BASE} : MonoBehaviour",
+      "{",
+      "\t$0",
+      "}"
+    ]
+  },
+  "ScriptableObject class": {
+    "prefix": ["scriptableobject", "so"],
+    "description": "Unity ScriptableObject with a Create menu entry",
+    "body": [
+      "using UnityEngine;",
+      "",
+      "[CreateAssetMenu(fileName = \"${1:$TM_FILENAME_BASE}\", menuName = \"${2:ScriptableObjects}/${1:$TM_FILENAME_BASE}\")]",
+      "public class ${1:$TM_FILENAME_BASE} : ScriptableObject",
+      "{",
+      "\t$0",
+      "}"
+    ]
+  },
+  "Custom Editor": {
+    "prefix": ["customeditor", "editor"],
+    "description": "Custom inspector for a component",
+    "body": [
+      "using UnityEditor;",
+      "using UnityEngine;",
+      "",
+      "[CustomEditor(typeof(${1:Target}))]",
+      "public class ${2:$TM_FILENAME_BASE} : Editor",
+      "{",
+      "\tpublic override void OnInspectorGUI()",
+      "\t{",
+      "\t\tserializedObject.Update();",
+      "\t\tDrawDefaultInspector();",
+      "\t\t$0",
+      "\t\tserializedObject.ApplyModifiedProperties();",
+      "\t}",
+      "}"
+    ]
+  },
+  "EditorWindow": {
+    "prefix": ["editorwindow"],
+    "description": "Unity EditorWindow with a menu item",
+    "body": [
+      "using UnityEditor;",
+      "using UnityEngine;",
+      "using UnityEngine.UIElements;",
+      "",
+      "public class ${1:$TM_FILENAME_BASE} : EditorWindow",
+      "{",
+      "\t[MenuItem(\"${2:Window}/${3:$TM_FILENAME_BASE}\")]",
+      "\tpublic static void ShowWindow() => GetWindow<${1:$TM_FILENAME_BASE}>(\"${3:$TM_FILENAME_BASE}\");",
+      "",
+      "\tprivate void CreateGUI()",
+      "\t{",
+      "\t\t$0",
+      "\t}",
+      "}"
+    ]
+  },
+  "PropertyDrawer": {
+    "prefix": ["propertydrawer"],
+    "description": "Unity PropertyDrawer (UI Toolkit)",
+    "body": [
+      "using UnityEditor;",
+      "using UnityEditor.UIElements;",
+      "using UnityEngine.UIElements;",
+      "",
+      "[CustomPropertyDrawer(typeof(${1:Target}))]",
+      "public class ${2:$TM_FILENAME_BASE} : PropertyDrawer",
+      "{",
+      "\tpublic override VisualElement CreatePropertyGUI(SerializedProperty property)",
+      "\t{",
+      "\t\tvar root = new VisualElement();",
+      "\t\troot.Add(new PropertyField(property));",
+      "\t\t$0",
+      "\t\treturn root;",
+      "\t}",
+      "}"
+    ]
+  },
+  "Serialized field": {
+    "prefix": ["sf", "serializefield"],
+    "description": "Private field visible in the Inspector",
+    "body": ["[SerializeField] private ${1:float} ${2:_value};"]
+  },
+  "Coroutine": {
+    "prefix": ["coroutine"],
+    "description": "Coroutine method",
+    "body": [
+      "private System.Collections.IEnumerator ${1:Routine}()",
+      "{",
+      "\t$0",
+      "\tyield return null;",
+      "}"
+    ]
+  },
+  "RequireComponent": {
+    "prefix": ["requirecomponent"],
+    "description": "RequireComponent attribute",
+    "body": ["[RequireComponent(typeof(${1:Rigidbody}))]"]
+  },
+  "MenuItem": {
+    "prefix": ["menuitem"],
+    "description": "Static editor menu command",
+    "body": [
+      "[UnityEditor.MenuItem(\"${1:Tools}/${2:Command}\")]",
+      "private static void ${3:Execute}()",
+      "{",
+      "\t$0",
+      "}"
+    ]
+  },
+  "Singleton MonoBehaviour": {
+    "prefix": ["singleton"],
+    "description": "MonoBehaviour singleton instance",
+    "body": [
+      "public static ${1:$TM_FILENAME_BASE} Instance { get; private set; }",
+      "",
+      "private void Awake()",
+      "{",
+      "\tif (Instance != null && Instance != this)",
+      "\t{",
+      "\t\tDestroy(gameObject);",
+      "\t\treturn;",
+      "\t}",
+      "\tInstance = this;",
+      "\t$0",
+      "}"
+    ]
+  }
+}
