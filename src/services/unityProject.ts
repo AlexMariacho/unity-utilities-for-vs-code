@@ -1,12 +1,14 @@
 import * as fs from 'fs/promises';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { AssetUsages, isTextSerialized, parseAssetUsages, parseMetaGuid } from '../core/assetParser';
+import { AssetUsages, PrefabInstanceUsage, ScriptUsage, isTextSerialized, parseAssetUsages, parseMetaGuid } from '../core/assetParser';
 import { pathKey } from '../core/csproj';
 import { scanCSharp } from '../core/csharpSource';
 import { readAssemblyTypes } from '../core/metadataReader';
 import { TypeIndex } from '../core/typeIndex';
+import { LiveData } from './liveData';
 import { ProjectModel } from './projectModel';
+import { UnityBridge } from './unityBridge';
 
 export type AssetKind = 'scene' | 'prefab' | 'asset';
 
@@ -14,6 +16,8 @@ export interface AssetUsageItem {
   assetFile: string;
   assetKind: AssetKind;
   line: number;
+  /** YAML fileID of the component (direct usage) or of the PrefabInstance (usage via prefab). */
+  fileId: string;
   gameObjectPath?: string;
   /** Prefab chain through which the script reaches this asset, outermost last. */
   via: string[];
@@ -53,9 +57,12 @@ export class UnityProject implements vscode.Disposable {
   private readonly fileToGuid = new Map<string, string>();
   private readonly assets = new Map<string, IndexedAsset>();
   private reverse?: {
-    scripts: Map<string, { asset: IndexedAsset; line: number; gameObjectPath?: string }[]>;
-    prefabInstances: Map<string, { asset: IndexedAsset; line: number }[]>;
+    scripts: Map<string, { asset: IndexedAsset; usage: ScriptUsage }[]>;
+    prefabInstances: Map<string, { asset: IndexedAsset; usage: PrefabInstanceUsage }[]>;
   };
+
+  readonly bridge: UnityBridge;
+  readonly live: LiveData;
 
   private readonly changeEmitter = new vscode.EventEmitter<void>();
   /** Fires when indexes change (debounced). */
@@ -67,6 +74,14 @@ export class UnityProject implements vscode.Disposable {
   constructor(readonly root: string, private readonly log: vscode.OutputChannel) {
     const config = vscode.workspace.getConfiguration('unityForVSCode');
     this.model = new ProjectModel(root, config.get<string>('editorPath', ''));
+    this.bridge = new UnityBridge(root, log);
+    this.live = new LiveData(this.bridge);
+    this.disposables.push(this.live, this.bridge);
+  }
+
+  /** Project-relative path with forward slashes, as Unity's AssetDatabase expects. */
+  assetPath(file: string): string {
+    return path.relative(this.root, file).split(path.sep).join('/');
   }
 
   contains(file: string): boolean {
@@ -76,6 +91,7 @@ export class UnityProject implements vscode.Disposable {
 
   async start(): Promise<void> {
     this.watch();
+    if (vscode.workspace.getConfiguration('unityForVSCode').get<boolean>('bridge.enabled', true)) this.bridge.start();
     await this.indexTypes();
     if (vscode.workspace.getConfiguration('unityForVSCode').get<boolean>('assetUsages.enabled', true)) {
       await this.indexAssets();
@@ -189,7 +205,14 @@ export class UnityProject implements vscode.Disposable {
     let frontier: { prefabGuid: string; via: string[] }[] = [];
     const seenPrefabs = new Set<string>();
     for (const u of reverse.scripts.get(scriptGuid) ?? []) {
-      result.push({ assetFile: u.asset.file, assetKind: u.asset.kind, line: u.line, gameObjectPath: u.gameObjectPath, via: [] });
+      result.push({
+        assetFile: u.asset.file,
+        assetKind: u.asset.kind,
+        line: u.usage.line,
+        fileId: u.usage.fileId,
+        gameObjectPath: u.usage.gameObjectPath,
+        via: [],
+      });
       if (u.asset.kind === 'prefab') {
         const g = this.guidOf(u.asset.file);
         if (g && !seenPrefabs.has(g)) {
@@ -202,7 +225,14 @@ export class UnityProject implements vscode.Disposable {
       const next: typeof frontier = [];
       for (const { prefabGuid, via } of frontier) {
         for (const inst of reverse.prefabInstances.get(prefabGuid) ?? []) {
-          result.push({ assetFile: inst.asset.file, assetKind: inst.asset.kind, line: inst.line, via });
+          result.push({
+            assetFile: inst.asset.file,
+            assetKind: inst.asset.kind,
+            line: inst.usage.line,
+            fileId: inst.usage.fileId,
+            gameObjectPath: inst.usage.name,
+            via,
+          });
           if (inst.asset.kind === 'prefab') {
             const g = this.guidOf(inst.asset.file);
             if (g && !seenPrefabs.has(g)) {
@@ -219,17 +249,17 @@ export class UnityProject implements vscode.Disposable {
 
   private buildReverse() {
     if (!this.reverse) {
-      const scripts = new Map<string, { asset: IndexedAsset; line: number; gameObjectPath?: string }[]>();
-      const prefabInstances = new Map<string, { asset: IndexedAsset; line: number }[]>();
+      const scripts = new Map<string, { asset: IndexedAsset; usage: ScriptUsage }[]>();
+      const prefabInstances = new Map<string, { asset: IndexedAsset; usage: PrefabInstanceUsage }[]>();
       for (const asset of this.assets.values()) {
         for (const s of asset.usages.scripts) {
           const list = scripts.get(s.scriptGuid) ?? [];
-          list.push({ asset, line: s.line, gameObjectPath: s.gameObjectPath });
+          list.push({ asset, usage: s });
           scripts.set(s.scriptGuid, list);
         }
         for (const p of asset.usages.prefabInstances) {
           const list = prefabInstances.get(p.sourcePrefabGuid) ?? [];
-          list.push({ asset, line: p.line });
+          list.push({ asset, usage: p });
           prefabInstances.set(p.sourcePrefabGuid, list);
         }
       }

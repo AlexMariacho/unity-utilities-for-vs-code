@@ -1,7 +1,14 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { AssetUsagesCodeLensProvider, SHOW_ASSET_USAGES, showAssetUsages } from './providers/assetUsages';
+import {
+  AssetUsagesCodeLensProvider,
+  SHOW_ASSET_USAGES,
+  SHOW_INSPECTOR_VALUES,
+  showAssetUsages,
+  showInspectorValues,
+} from './providers/assetUsages';
+import { registerEditorControls } from './providers/editorControls';
 import { EventFunctionCompletionProvider } from './providers/eventFunctionCompletion';
 import { TypeCompletionProvider } from './providers/typeCompletion';
 import { UnityProject } from './services/unityProject';
@@ -65,14 +72,20 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       const project = target && projectFor(target);
       if (target && project) await showAssetUsages(project, target);
     }),
+    vscode.commands.registerCommand(SHOW_INSPECTOR_VALUES, async (uri: vscode.Uri, field: string, entries) => {
+      const project = projectFor(uri);
+      if (project) await showInspectorValues(project, field, entries);
+    }),
     ...projects.map((p) =>
       p.onDidChange(() => {
         codeLens.refresh();
         updateStatus();
       }),
     ),
+    ...projects.map((p) => p.live.onDidChange(() => codeLens.refresh())),
   );
 
+  registerEditorControls(context, projects);
   updateStatus();
   for (const p of projects) {
     p.start().catch((err) => log.appendLine(`[error] ${p.root}: ${err instanceof Error ? err.stack : err}`));

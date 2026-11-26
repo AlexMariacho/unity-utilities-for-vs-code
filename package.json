@@ -1,7 +1,7 @@
 {
   "name": "unity-for-vscode",
   "displayName": "Unity for VS Code",
-  "description": "Rider-like Unity integration: Unity event functions, import completion with auto-using, asset usages of scripts in scenes and prefabs.",
+  "description": "Rider-like Unity integration: Unity event functions, import completion with auto-using, asset usages, live Inspector values and Unity Editor control.",
   "version": "0.1.0",
   "publisher": "babushkin",
   "license": "MIT",
@@ -17,7 +17,8 @@
     "unity",
     "unity3d",
     "csharp",
-    "gamedev"
+    "gamedev",
+    "inspector"
   ],
   "main": "./out/src/extension.js",
   "activationEvents": [
@@ -39,6 +40,30 @@
       {
         "command": "unityForVSCode.showAssetUsages",
         "title": "Unity: Show Asset Usages of Current Script"
+      },
+      {
+        "command": "unityForVSCode.play",
+        "title": "Unity: Play / Stop"
+      },
+      {
+        "command": "unityForVSCode.pause",
+        "title": "Unity: Pause / Resume"
+      },
+      {
+        "command": "unityForVSCode.step",
+        "title": "Unity: Step Frame"
+      },
+      {
+        "command": "unityForVSCode.refreshAssets",
+        "title": "Unity: Refresh Assets"
+      },
+      {
+        "command": "unityForVSCode.showConsole",
+        "title": "Unity: Show Console"
+      },
+      {
+        "command": "unityForVSCode.showInspectorValues",
+        "title": "Unity: Show Inspector Values"
       }
     ],
     "configuration": {
@@ -78,8 +103,36 @@
           "type": "string",
           "default": "",
           "description": "Path to the Unity Editor folder (containing Editor/Data/Managed). Used only when Unity has not generated .csproj files yet."
+        },
+        "unityForVSCode.bridge.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Connect to the Unity Editor when the VS Code Bridge package (unity-package) is installed in the project."
+        },
+        "unityForVSCode.bridge.refreshOnSave": {
+          "type": "boolean",
+          "default": true,
+          "description": "Ask Unity to refresh assets (and recompile) when a script, shader or UI file is saved. Skipped in Play Mode."
+        },
+        "unityForVSCode.inspectorValues.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show Inspector values of serialized fields over their declarations (requires a connected Unity Editor)."
+        },
+        "unityForVSCode.console.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Forward the Unity console to the \"Unity Console\" output channel."
         }
       }
+    },
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "unityForVSCode.showInspectorValues",
+          "when": "false"
+        }
+      ]
     }
   },
   "scripts": {

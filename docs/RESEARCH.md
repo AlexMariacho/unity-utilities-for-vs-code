@@ -22,7 +22,7 @@ IDE «понимает» не только C#-код, но и сам Unity-пр�
 |---|---|---|
 | Code Vision «asset usages» над классом | «Used in 2 scenes, 5 prefabs» → клик раскрывает список с путём GameObject | **MVP готов** (CodeLens + QuickPick) |
 | Find Usages в ассетах | Использования скрипта, методов из `UnityEvent` (onClick и т.п.), анимационных событий | частично (скрипт), методы — план |
-| Значения serialized-полей из инспектора | Code Vision над полем: «Player.prefab: 5, Enemy.prefab: 3» | план (данные уже читаются парсером YAML) |
+| Значения serialized-полей из инспектора | Code Vision над полем: «Player.prefab: 5, Enemy.prefab: 3» | **готово** (через Unity Editor) |
 | Методы, вызываемые из `UnityEvent`, не помечаются как «неиспользуемые» | Анализ сцен/префабов | план |
 | Использования через вложенные префабы и варианты | Учитывает `PrefabInstance` | план |
 
@@ -54,4 +54,6 @@ IDE «понимает» не только C#-код, но и сам Unity-пр�
 
 **Этап 3** — строковые литералы (теги/слои/сцены/Animator/Input), `.asmdef`, `[FormerlySerializedAs]` при переименовании.
 
-**Этап 4** — пакет для Unity Editor (TCP/named pipe): Play/Pause, Refresh, консоль Unity в VS Code, запуск тестов, «показать объект в Unity» из списка использований.
+**Этап 4 (сделан частично)** — пакет для Unity Editor (`unity-package`, TCP + JSON-строки): живые экземпляры в открытых сценах,
+значения инспектора над полями, «показать объект в Unity», Play/Pause/Step/Refresh, консоль Unity в VS Code.
+Осталось: запуск Unity-тестов, вывод окна Unity на передний план, Unity Explorer.
