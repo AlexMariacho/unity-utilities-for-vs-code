@@ -2,7 +2,7 @@
   "name": "unity-utilities-for-vs-code",
   "displayName": "Unity Utilities for VS Code",
   "description": "Rider-like Unity integration: Unity event functions, import completion with auto-using, asset usages, live Inspector values and Unity Editor control.",
-  "version": "0.1.0",
+  "version": "0.2.2",
   "publisher": "mariachodev",
   "license": "MIT",
   "repository": {
@@ -37,6 +37,9 @@
       }
     ],
     "commands": [
+      { "command": "unityForVSCode.newMonoBehaviour", "title": "MonoBehaviour" },
+      { "command": "unityForVSCode.newScriptableObject", "title": "ScriptableObject" },
+      { "command": "unityForVSCode.newEditorWindow", "title": "EditorWindow" },
       {
         "command": "unityForVSCode.reindex",
         "title": "Unity: Rebuild Indexes"
@@ -73,6 +76,12 @@
     "configuration": {
       "title": "Unity Utilities for VS Code",
       "properties": {
+        "unityForVSCode.defaultNamespace": {
+          "type": "string",
+          "default": "",
+          "scope": "resource",
+          "description": "Default C# namespace for files created with New Unity File. Leave empty to omit the namespace."
+        },
         "unityForVSCode.typeCompletion.enabled": {
           "type": "boolean",
           "default": true,
@@ -130,8 +139,26 @@
         }
       }
     },
+    "submenus": [
+      { "id": "unityForVSCode.newUnityFile", "label": "New Unity File" }
+    ],
     "menus": {
+      "explorer/context": [
+        {
+          "submenu": "unityForVSCode.newUnityFile",
+          "when": "unityForVSCode.hasProjects && resourceScheme == file",
+          "group": "navigation@-100"
+        }
+      ],
+      "unityForVSCode.newUnityFile": [
+        { "command": "unityForVSCode.newMonoBehaviour", "group": "1_unity@1" },
+        { "command": "unityForVSCode.newScriptableObject", "group": "1_unity@2" },
+        { "command": "unityForVSCode.newEditorWindow", "group": "1_unity@3" }
+      ],
       "commandPalette": [
+        { "command": "unityForVSCode.newMonoBehaviour", "when": "false" },
+        { "command": "unityForVSCode.newScriptableObject", "when": "false" },
+        { "command": "unityForVSCode.newEditorWindow", "when": "false" },
         {
           "command": "unityForVSCode.showInspectorValues",
           "when": "false"

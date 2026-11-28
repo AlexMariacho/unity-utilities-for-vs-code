@@ -18,7 +18,7 @@ cd unity-utilities-for-vs-code
 npm ci
 npm run compile
 npx --yes @vscode/vsce package
-code --install-extension unity-utilities-for-vs-code-0.1.0.vsix
+code --install-extension unity-utilities-for-vs-code-0.2.2.vsix
 ```
 
 Вместо последней команды можно выбрать **Extensions: Install from VSIX...** в палитре команд и указать созданный файл. При обновлении повторите сборку из новой версии репозитория и установку VSIX. Расширение не опубликовано в Marketplace; установка из VSIX не обеспечивает автоматическое обновление.
@@ -35,6 +35,7 @@ https://github.com/AlexMariacho/unity-utilities-for-vs-code.git?path=/unity-pack
 
 ## Возможности (v0.1)
 
+- **New Unity File.** В контекстном меню папки или файла в Explorer выберите `New Unity File` → `MonoBehaviour`, `ScriptableObject` или `EditorWindow` и введите имя класса. Скрипт создаётся рядом с выбранным элементом и открывается в редакторе; существующие файлы не перезаписываются. Код `EditorWindow` ограничен директивой `UNITY_EDITOR`. Настройка `unityForVSCode.defaultNamespace` задаёт пространство имён создаваемых файлов; пустое значение (по умолчанию) не добавляет `namespace`.
 - **Event-функции Unity.** Внутри класса-наследника `MonoBehaviour` / `ScriptableObject` / `Editor` / `EditorWindow` / `AssetPostprocessor`
   (в том числе через цепочку `MyBase : NetworkBehaviour : MonoBehaviour`) автодополнение предлагает `Update`, `OnTriggerEnter(Collider other)` и т.д.
   с правильной сигнатурой. Уже объявленные методы не предлагаются.
@@ -65,6 +66,8 @@ https://github.com/AlexMariacho/unity-utilities-for-vs-code.git?path=/unity-pack
 `dotnet.completion.showCompletionItemsFromUnimportedNamespaces`, типы будут продублированы — отключите одно из двух
 (`unityForVSCode.typeCompletion.enabled`).
 
+Отключение расширения VS Code убирает его меню, сниппеты, команды и интеграцию в VS Code. Другие расширения и созданные файлы оно не отключает. Пакет моста в Unity устанавливается отдельно и продолжает работать в Unity, пока его не удалить через Package Manager.
+
 ## Пакет для Unity
 
 Альтернативно выберите в Package Manager *Add package from disk…* → `unity-package/package.json`.
@@ -72,6 +75,8 @@ https://github.com/AlexMariacho/unity-utilities-for-vs-code.git?path=/unity-pack
 лежат в `Library/VSCodeBridge/connection.json`; расширение подключается само и переподключается после перекомпиляции.
 
 ## Разработка
+
+После изменений обновляйте версию соответствующего пакета в формате `major.minor.patch`: повышение `minor` обнуляет `patch`, повышение `major` обнуляет `minor` и `patch`. Версии расширения VS Code и Unity-пакета ведутся независимо; версию расширения необходимо синхронизировать с `package-lock.json`.
 
 ```bash
 npm install

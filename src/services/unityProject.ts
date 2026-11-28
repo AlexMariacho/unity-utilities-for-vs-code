@@ -149,10 +149,12 @@ export class UnityProject implements vscode.Disposable {
 
   async indexAssets(): Promise<void> {
     const started = Date.now();
+    const included = (u: vscode.Uri) => !IGNORED_DIRS.test(path.sep + path.relative(this.root, u.fsPath));
     const exclude = '**/{Library,Temp,Logs,obj,UserSettings}/**';
-    const metas = await vscode.workspace.findFiles(new vscode.RelativePattern(this.root, '{Assets,Packages}/**/*.{cs,prefab}.meta'), exclude);
+    // Asset indexing must not depend on files.exclude (Unity projects commonly hide these files).
+    const metas = (await vscode.workspace.findFiles(new vscode.RelativePattern(this.root, '{Assets,Packages}/**/*.{cs,prefab}.meta'), exclude)).filter(included);
     await pool(metas, 32, (u) => this.indexMeta(u.fsPath));
-    const assetFiles = await vscode.workspace.findFiles(new vscode.RelativePattern(this.root, '{Assets,Packages}/**/*.{unity,prefab,asset}'), exclude);
+    const assetFiles = (await vscode.workspace.findFiles(new vscode.RelativePattern(this.root, '{Assets,Packages}/**/*.{unity,prefab,asset}'), exclude)).filter(included);
     await pool(assetFiles, 8, (u) => this.indexAsset(u.fsPath));
     this.assetsReady = true;
     this.log.appendLine(`[assets] ${metas.length} meta, ${assetFiles.length} assets in ${Date.now() - started} ms`);

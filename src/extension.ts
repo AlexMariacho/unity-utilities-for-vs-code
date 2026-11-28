@@ -11,6 +11,7 @@ import {
 import { registerEditorControls } from './providers/editorControls';
 import { EventFunctionCompletionProvider } from './providers/eventFunctionCompletion';
 import { TypeCompletionProvider } from './providers/typeCompletion';
+import { registerNewUnityFiles } from './providers/newUnityFile';
 import { UnityProject } from './services/unityProject';
 
 const CSHARP: vscode.DocumentSelector = { language: 'csharp', scheme: 'file' };
@@ -43,7 +44,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const log = vscode.window.createOutputChannel('Unity Utilities for VS Code');
   const projects = findUnityRoots().map((root) => new UnityProject(root, log));
   context.subscriptions.push(log, ...projects);
+  await vscode.commands.executeCommand('setContext', 'unityForVSCode.hasProjects', projects.length > 0);
   if (!projects.length) return;
+
+  registerNewUnityFiles(context, projects.map((project) => project.root));
 
   const projectFor = (uri: vscode.Uri) => projects.find((p) => p.contains(uri.fsPath));
   const codeLens = new AssetUsagesCodeLensProvider(projectFor);
