@@ -1,7 +1,37 @@
-# Unity for VS Code
+# Unity Utilities for VS Code
 
 Расширение VS Code, которое добавляет к C# то, что знает о проекте Rider: Unity-контекст.
+Автор: **mariachodev**. Проект не связан с JetBrains.
 Разбор функционала Rider и дорожная карта: [docs/RESEARCH.md](docs/RESEARCH.md).
+
+## Установка
+
+Для полного набора возможностей установите расширение VS Code и пакет Unity ниже. VS Code 1.90 или новее; для сборки расширения нужны Node.js и npm.
+
+### Расширение VS Code
+
+VS Code не устанавливает расширения непосредственно по Git URL. Соберите VSIX из репозитория:
+
+```bash
+git clone https://github.com/AlexMariacho/unity-utilities-for-vs-code.git
+cd unity-utilities-for-vs-code
+npm ci
+npm run compile
+npx --yes @vscode/vsce package
+code --install-extension unity-utilities-for-vs-code-0.1.0.vsix
+```
+
+Вместо последней команды можно выбрать **Extensions: Install from VSIX...** в палитре команд и указать созданный файл. При обновлении повторите сборку из новой версии репозитория и установку VSIX. Расширение не опубликовано в Marketplace; установка из VSIX не обеспечивает автоматическое обновление.
+
+### Пакет Unity
+
+В Unity 2021.3 или новее откройте **Window → Package Manager → + → Add package from git URL...** и укажите:
+
+```text
+https://github.com/AlexMariacho/unity-utilities-for-vs-code.git?path=/unity-package
+```
+
+Для установки конкретной версии добавьте `#<tag-or-commit>` в конце URL. Для Git-зависимости Unity должен быть доступен Git. Если ранее был установлен пакет `com.babushkin.vscode-bridge` или `com.mariachodev.vscode-bridge`, сначала удалите его: одновременная установка старого и нового пакетов запускает два моста. Затем откройте Unity-проект в VS Code.
 
 ## Возможности (v0.1)
 
@@ -22,7 +52,7 @@
 - **Сниппеты:** `mb`, `so`, `customeditor`, `editorwindow`, `propertydrawer`, `sf`, `coroutine`, `requirecomponent`, `menuitem`, `singleton`.
 
 Команды: `Unity: Rebuild Indexes`, `Unity: Show Asset Usages of Current Script`, `Unity: Play / Stop`, `Unity: Pause / Resume`,
-`Unity: Step Frame`, `Unity: Refresh Assets`, `Unity: Show Console`. Лог — Output → «Unity for VS Code».
+`Unity: Step Frame`, `Unity: Refresh Assets`, `Unity: Show Console`. Лог — Output → «Unity Utilities for VS Code».
 
 ## Требования
 
@@ -37,8 +67,8 @@
 
 ## Пакет для Unity
 
-В Unity: Package Manager → **+** → *Add package from disk…* → `unity-package/package.json`
-(или *from git URL* с `?path=/unity-package`). Редактор открывает порт только на `127.0.0.1`, порт и токен
+Альтернативно выберите в Package Manager *Add package from disk…* → `unity-package/package.json`.
+Редактор открывает порт только на `127.0.0.1`, порт и токен
 лежат в `Library/VSCodeBridge/connection.json`; расширение подключается само и переподключается после перекомпиляции.
 
 ## Разработка

@@ -4,7 +4,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 
-namespace Babushkin.VSCodeBridge
+namespace MariachoDev.UnityUtilitiesForVSCode
 {
     /// <summary>
     /// Minimal JSON reader/writer. JsonUtility cannot handle dictionaries or free-form objects,

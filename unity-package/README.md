@@ -1,16 +1,17 @@
-# VS Code Bridge (Unity package)
+# Unity Utilities for VS Code Bridge (Unity package)
 
-Editor-only package that connects the Unity Editor to the **Unity for VS Code** extension.
+Editor-only package that connects the Unity Editor to the **Unity Utilities for VS Code** extension by mariachodev.
 
 ## Install
 
 Package Manager → **+** → *Add package from git URL…*:
 
 ```
-https://github.com/<you>/unityforvscode.git?path=/unity-package
+https://github.com/AlexMariacho/unity-utilities-for-vs-code.git?path=/unity-package
 ```
 
 or *Add package from disk…* and pick `unity-package/package.json`.
+Remove older `com.babushkin.vscode-bridge` or `com.mariachodev.vscode-bridge` packages before installing this package. See the [repository README](https://github.com/AlexMariacho/unity-utilities-for-vs-code) for the VS Code extension installation.
 
 ## What it does
 

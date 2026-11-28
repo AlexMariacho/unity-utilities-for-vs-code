@@ -10,7 +10,7 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 
-namespace Babushkin.VSCodeBridge
+namespace MariachoDev.UnityUtilitiesForVSCode
 {
     /// <summary>
     /// Local TCP server the VS Code extension connects to. Protocol: one JSON object per line.

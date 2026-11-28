@@ -7,7 +7,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using Object = UnityEngine.Object;
 
-namespace Babushkin.VSCodeBridge
+namespace MariachoDev.UnityUtilitiesForVSCode
 {
     /// <summary>Request handlers. All of them run on the main thread.</summary>
     internal static class BridgeHandlers

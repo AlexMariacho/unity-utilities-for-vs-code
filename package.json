@@ -1,10 +1,14 @@
 {
-  "name": "unity-for-vscode",
-  "displayName": "Unity for VS Code",
+  "name": "unity-utilities-for-vs-code",
+  "displayName": "Unity Utilities for VS Code",
   "description": "Rider-like Unity integration: Unity event functions, import completion with auto-using, asset usages, live Inspector values and Unity Editor control.",
   "version": "0.1.0",
-  "publisher": "babushkin",
+  "publisher": "mariachodev",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/AlexMariacho/unity-utilities-for-vs-code.git"
+  },
   "engines": {
     "vscode": "^1.90.0"
   },
@@ -67,7 +71,7 @@
       }
     ],
     "configuration": {
-      "title": "Unity for VS Code",
+      "title": "Unity Utilities for VS Code",
       "properties": {
         "unityForVSCode.typeCompletion.enabled": {
           "type": "boolean",

@@ -40,7 +40,7 @@ function findUnityRoots(): string[] {
 }
 
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
-  const log = vscode.window.createOutputChannel('Unity for VS Code');
+  const log = vscode.window.createOutputChannel('Unity Utilities for VS Code');
   const projects = findUnityRoots().map((root) => new UnityProject(root, log));
   context.subscriptions.push(log, ...projects);
   if (!projects.length) return;

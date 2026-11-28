@@ -1,6 +1,6 @@
 {
-    "name": "Babushkin.VSCodeBridge.Editor",
-    "rootNamespace": "Babushkin.VSCodeBridge",
+    "name": "MariachoDev.UnityUtilitiesForVSCode.Editor",
+    "rootNamespace": "MariachoDev.UnityUtilitiesForVSCode",
     "references": [],
     "includePlatforms": ["Editor"],
     "excludePlatforms": [],

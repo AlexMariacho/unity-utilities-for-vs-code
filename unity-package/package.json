@@ -1,11 +1,11 @@
 {
-  "name": "com.babushkin.vscode-bridge",
+  "name": "com.mariachodev.unity-utilities-for-vs-code",
   "version": "0.1.0",
-  "displayName": "VS Code Bridge",
-  "description": "Connects the Unity Editor to the \"Unity for VS Code\" extension: live usages of scripts in open scenes, Inspector values over fields, select objects in Unity from VS Code, Play/Pause/Refresh and the Unity console in VS Code.",
+  "displayName": "Unity Utilities for VS Code Bridge",
+  "description": "Connects the Unity Editor to the Unity Utilities for VS Code extension: live usages, Inspector values, editor controls and console output.",
   "unity": "2021.3",
   "author": {
-    "name": "babushkin"
+    "name": "mariachodev"
   },
   "keywords": ["vscode", "ide", "editor"]
 }
