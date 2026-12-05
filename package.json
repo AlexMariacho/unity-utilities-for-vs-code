@@ -2,7 +2,7 @@
   "name": "unity-utilities-for-vs-code",
   "displayName": "Unity Utilities for VS Code",
   "description": "Rider-like Unity integration: Unity event functions, import completion with auto-using, asset usages, live Inspector values and Unity Editor control.",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "publisher": "mariachodev",
   "license": "MIT",
   "repository": {
@@ -37,6 +37,7 @@
       }
     ],
     "commands": [
+      { "command": "unityForVSCode.showFolderDependencies", "title": "Unity: Show C# Folder Dependencies" },
       { "command": "unityForVSCode.newMonoBehaviour", "title": "MonoBehaviour" },
       { "command": "unityForVSCode.newScriptableObject", "title": "ScriptableObject" },
       { "command": "unityForVSCode.newEditorWindow", "title": "EditorWindow" },
@@ -145,6 +146,11 @@
     "menus": {
       "explorer/context": [
         {
+          "command": "unityForVSCode.showFolderDependencies",
+          "when": "explorerResourceIsFolder && resourceScheme == file",
+          "group": "navigation@50"
+        },
+        {
           "submenu": "unityForVSCode.newUnityFile",
           "when": "unityForVSCode.hasProjects && resourceScheme == file",
           "group": "navigation@-100"
@@ -156,6 +162,7 @@
         { "command": "unityForVSCode.newEditorWindow", "group": "1_unity@3" }
       ],
       "commandPalette": [
+        { "command": "unityForVSCode.showFolderDependencies", "when": "false" },
         { "command": "unityForVSCode.newMonoBehaviour", "when": "false" },
         { "command": "unityForVSCode.newScriptableObject", "when": "false" },
         { "command": "unityForVSCode.newEditorWindow", "when": "false" },

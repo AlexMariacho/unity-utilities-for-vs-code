@@ -12,6 +12,7 @@ import { registerEditorControls } from './providers/editorControls';
 import { EventFunctionCompletionProvider } from './providers/eventFunctionCompletion';
 import { TypeCompletionProvider } from './providers/typeCompletion';
 import { registerNewUnityFiles } from './providers/newUnityFile';
+import { registerFolderDependencies } from './providers/folderDependencies';
 import { UnityProject } from './services/unityProject';
 
 const CSHARP: vscode.DocumentSelector = { language: 'csharp', scheme: 'file' };
@@ -41,6 +42,7 @@ function findUnityRoots(): string[] {
 }
 
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
+  registerFolderDependencies(context);
   const log = vscode.window.createOutputChannel('Unity Utilities for VS Code');
   const projects = findUnityRoots().map((root) => new UnityProject(root, log));
   context.subscriptions.push(log, ...projects);

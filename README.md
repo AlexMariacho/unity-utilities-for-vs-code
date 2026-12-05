@@ -18,7 +18,7 @@ cd unity-utilities-for-vs-code
 npm ci
 npm run compile
 npx --yes @vscode/vsce package
-code --install-extension unity-utilities-for-vs-code-0.2.2.vsix
+code --install-extension unity-utilities-for-vs-code-0.3.0.vsix
 ```
 
 Вместо последней команды можно выбрать **Extensions: Install from VSIX...** в палитре команд и указать созданный файл. При обновлении повторите сборку из новой версии репозитория и установку VSIX. Расширение не опубликовано в Marketplace; установка из VSIX не обеспечивает автоматическое обновление.
@@ -35,6 +35,7 @@ https://github.com/AlexMariacho/unity-utilities-for-vs-code.git?path=/unity-pack
 
 ## Возможности (v0.1)
 
+- **Зависимости C# файлов.** В контекстном меню папки Explorer выберите `Unity: Show C# Folder Dependencies`. Диаграмма показывает связи от файла использования к файлу объявления класса, интерфейса, структуры или enum внутри выбранной папки и её подпапок. Анализ выполняется по запросу через document symbols и references C# language server, без отдельного индекса; полнота зависит от загруженного проекта и провайдера. Построение можно отменить между запросами.
 - **New Unity File.** В контекстном меню папки или файла в Explorer выберите `New Unity File` → `MonoBehaviour`, `ScriptableObject` или `EditorWindow` и введите имя класса. Скрипт создаётся рядом с выбранным элементом и открывается в редакторе; существующие файлы не перезаписываются. Код `EditorWindow` ограничен директивой `UNITY_EDITOR`. Настройка `unityForVSCode.defaultNamespace` задаёт пространство имён создаваемых файлов; пустое значение (по умолчанию) не добавляет `namespace`.
 - **Event-функции Unity.** Внутри класса-наследника `MonoBehaviour` / `ScriptableObject` / `Editor` / `EditorWindow` / `AssetPostprocessor`
   (в том числе через цепочку `MyBase : NetworkBehaviour : MonoBehaviour`) автодополнение предлагает `Update`, `OnTriggerEnter(Collider other)` и т.д.
