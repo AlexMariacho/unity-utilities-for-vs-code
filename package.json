@@ -2,7 +2,7 @@
   "name": "unity-utilities-for-vs-code",
   "displayName": "Unity Utilities for VS Code",
   "description": "Rider-like Unity integration: Unity event functions, import completion with auto-using, asset usages, live Inspector values and Unity Editor control.",
-  "version": "0.3.0",
+  "version": "0.4.1",
   "publisher": "mariachodev",
   "license": "MIT",
   "repository": {
@@ -27,7 +27,8 @@
   "main": "./out/src/extension.js",
   "activationEvents": [
     "workspaceContains:ProjectSettings/ProjectVersion.txt",
-    "workspaceContains:*/ProjectSettings/ProjectVersion.txt"
+    "workspaceContains:*/ProjectSettings/ProjectVersion.txt",
+    "workspaceContains:*/*/ProjectSettings/ProjectVersion.txt"
   ],
   "contributes": {
     "snippets": [
@@ -37,6 +38,7 @@
       }
     ],
     "commands": [
+      { "command": "unityForVSCode.showReferences", "title": "Unity: Find C# References" },
       { "command": "unityForVSCode.showFolderDependencies", "title": "Unity: Show C# Folder Dependencies" },
       { "command": "unityForVSCode.newMonoBehaviour", "title": "MonoBehaviour" },
       { "command": "unityForVSCode.newScriptableObject", "title": "ScriptableObject" },
@@ -77,6 +79,16 @@
     "configuration": {
       "title": "Unity Utilities for VS Code",
       "properties": {
+        "unityForVSCode.references.enabled": {
+          "type": "boolean",
+          "default": false,
+          "description": "Use a grouped references list for Shift+F12 in C# files. Built-in CodeLens references are not replaced."
+        },
+        "unityForVSCode.folderDependencies.enabled": {
+          "type": "boolean",
+          "default": false,
+          "description": "Enable building C# folder dependency diagrams from the Explorer context menu."
+        },
         "unityForVSCode.defaultNamespace": {
           "type": "string",
           "default": "",
@@ -140,14 +152,25 @@
         }
       }
     },
+    "views": {
+      "explorer": [
+        { "id": "unityForVSCode.references", "name": "C# References", "when": "config.unityForVSCode.references.enabled" }
+      ]
+    },
+    "keybindings": [
+      { "command": "unityForVSCode.showReferences", "key": "shift+f12", "when": "editorTextFocus && editorLangId == csharp && config.unityForVSCode.references.enabled" }
+    ],
     "submenus": [
       { "id": "unityForVSCode.newUnityFile", "label": "New Unity File" }
     ],
     "menus": {
+      "editor/context": [
+        { "command": "unityForVSCode.showReferences", "when": "editorLangId == csharp && config.unityForVSCode.references.enabled", "group": "navigation@50" }
+      ],
       "explorer/context": [
         {
           "command": "unityForVSCode.showFolderDependencies",
-          "when": "explorerResourceIsFolder && resourceScheme == file",
+          "when": "explorerResourceIsFolder && resourceScheme == file && config.unityForVSCode.folderDependencies.enabled",
           "group": "navigation@50"
         },
         {
@@ -162,6 +185,7 @@
         { "command": "unityForVSCode.newEditorWindow", "group": "1_unity@3" }
       ],
       "commandPalette": [
+        { "command": "unityForVSCode.showReferences", "when": "config.unityForVSCode.references.enabled && editorLangId == csharp" },
         { "command": "unityForVSCode.showFolderDependencies", "when": "false" },
         { "command": "unityForVSCode.newMonoBehaviour", "when": "false" },
         { "command": "unityForVSCode.newScriptableObject", "when": "false" },

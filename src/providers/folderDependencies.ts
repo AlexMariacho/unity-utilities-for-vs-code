@@ -7,6 +7,7 @@ const typeKinds = new Set([vscode.SymbolKind.Class, vscode.SymbolKind.Interface,
 
 export function registerFolderDependencies(context: vscode.ExtensionContext): void {
   context.subscriptions.push(vscode.commands.registerCommand(COMMAND, async (folder?: vscode.Uri) => {
+    if (!vscode.workspace.getConfiguration('unityForVSCode').get<boolean>('folderDependencies.enabled', false)) return;
     if (!folder || folder.scheme !== 'file') {
       void vscode.window.showWarningMessage('Select a local folder in Explorer.');
       return;

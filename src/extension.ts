@@ -13,6 +13,7 @@ import { EventFunctionCompletionProvider } from './providers/eventFunctionComple
 import { TypeCompletionProvider } from './providers/typeCompletion';
 import { registerNewUnityFiles } from './providers/newUnityFile';
 import { registerFolderDependencies } from './providers/folderDependencies';
+import { registerReferences } from './providers/references';
 import { UnityProject } from './services/unityProject';
 
 const CSHARP: vscode.DocumentSelector = { language: 'csharp', scheme: 'file' };
@@ -21,28 +22,30 @@ function isUnityProject(dir: string): boolean {
   return fs.existsSync(path.join(dir, 'ProjectSettings', 'ProjectVersion.txt'));
 }
 
-/** Unity project roots: workspace folders themselves or their direct children. */
+/** Unity project roots: workspace folders themselves or up to two directory levels below. */
 function findUnityRoots(): string[] {
   const roots: string[] = [];
-  for (const folder of vscode.workspace.workspaceFolders ?? []) {
-    const dir = folder.uri.fsPath;
+  const visit = (dir: string, depth: number) => {
     if (isUnityProject(dir)) {
       roots.push(dir);
-      continue;
+      return;
     }
+    if (depth === 0) return;
     try {
       for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-        if (e.isDirectory() && isUnityProject(path.join(dir, e.name))) roots.push(path.join(dir, e.name));
+        if (e.isDirectory() && !e.name.startsWith('.')) visit(path.join(dir, e.name), depth - 1);
       }
     } catch {
       // Unreadable folder.
     }
-  }
+  };
+  for (const folder of vscode.workspace.workspaceFolders ?? []) visit(folder.uri.fsPath, 2);
   return roots;
 }
 
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
   registerFolderDependencies(context);
+  registerReferences(context);
   const log = vscode.window.createOutputChannel('Unity Utilities for VS Code');
   const projects = findUnityRoots().map((root) => new UnityProject(root, log));
   context.subscriptions.push(log, ...projects);
