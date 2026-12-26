@@ -1,9 +1,12 @@
 {
   "name": "com.mariachodev.unity-utilities-for-vs-code",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "displayName": "Unity Utilities for VS Code Bridge",
   "description": "Connects the Unity Editor to the Unity Utilities for VS Code extension: live usages, Inspector values, editor controls and console output.",
   "unity": "2021.3",
+  "dependencies": {
+    "com.unity.ide.visualstudio": "2.0.22"
+  },
   "author": {
     "name": "mariachodev"
   },

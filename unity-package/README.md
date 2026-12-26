@@ -22,3 +22,4 @@ and the extension connects automatically. It is disabled in batch mode (CI build
 - Inspector values of serialized fields in open scenes, prefabs and ScriptableObject assets;
 - selecting and pinging objects in Unity from VS Code (opens the scene or prefab when needed);
 - Play / Pause / Step / Refresh from VS Code, Unity console forwarded to VS Code.
+- RSCode listed in Preferences → External Tools; project generation and opening files stay with `com.unity.ide.visualstudio`.
