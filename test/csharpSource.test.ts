@@ -88,3 +88,15 @@ test('verbatim, interpolated and raw strings do not break scanning', () => {
 test('byte order mark does not hide the first using', () => {
   assert.deepEqual(scanCSharp('﻿using UnityEngine;\nclass A : MonoBehaviour {}').usings, ['UnityEngine']);
 });
+
+test('lists members with a usage counter, not calls or attributes', () => {
+  const info = scanCSharp(`class A : B {
+    [Header("x")] [SerializeField, Range(0, 1)] float speed = Calc(1);
+    public A(int x) : base(x) {}
+    public List<int> Items { get; }
+    int[] Data => Make();
+    public T Get<T>(int k) where T : B { Call(); return new Foo(); }
+    void Update() { if (x) Go(); }
+  }`);
+  assert.deepEqual(info.types[0].members.map((m) => `${m.kind} ${m.name}`), ['field speed', 'method A', 'property Items', 'property Data', 'method Get', 'method Update']);
+});

@@ -2,7 +2,7 @@
   "name": "unity-utilities-for-vs-code",
   "displayName": "Unity Utilities for VS Code",
   "description": "Rider-like Unity integration: Unity event functions, import completion with auto-using, asset usages, live Inspector values and Unity Editor control.",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "publisher": "mariachodev",
   "license": "MIT",
   "repository": {
@@ -28,7 +28,9 @@
   "activationEvents": [
     "workspaceContains:ProjectSettings/ProjectVersion.txt",
     "workspaceContains:*/ProjectSettings/ProjectVersion.txt",
-    "workspaceContains:*/*/ProjectSettings/ProjectVersion.txt"
+    "workspaceContains:*/*/ProjectSettings/ProjectVersion.txt",
+    "onLanguage:csharp",
+    "onStartupFinished"
   ],
   "contributes": {
     "snippets": [
@@ -38,7 +40,11 @@
       }
     ],
     "commands": [
-      { "command": "unityForVSCode.showReferences", "title": "Unity: Find C# References" },
+      { "command": "unityForVSCode.showReferences", "title": "Unity: Show Usages" },
+      { "command": "unityForVSCode.findInFiles", "title": "Unity: Find in Files" },
+      { "command": "unityForVSCode.findInFolder", "title": "Unity: Find in Folder..." },
+      { "command": "unityForVSCode.addMissingUsings", "title": "Unity: Import All Missing Types" },
+      { "command": "unityForVSCode.installCSharpServer", "title": "Unity: Install C# Language Server" },
       { "command": "unityForVSCode.showFolderDependencies", "title": "Unity: Show C# Folder Dependencies" },
       { "command": "unityForVSCode.newMonoBehaviour", "title": "MonoBehaviour" },
       { "command": "unityForVSCode.newScriptableObject", "title": "ScriptableObject" },
@@ -81,8 +87,8 @@
       "properties": {
         "unityForVSCode.references.enabled": {
           "type": "boolean",
-          "default": false,
-          "description": "Use a grouped references list for Shift+F12 in C# files. Built-in CodeLens references are not replaced."
+          "default": true,
+          "description": "Show \"N usages\" above C# types, methods and properties, and open usages (also Shift+F12) in a compact popup instead of the peek view. Replaces the reference CodeLens of the C# extension; to get that one back, turn this off and set dotnet.codeLens.enableReferencesCodeLens to true."
         },
         "unityForVSCode.folderDependencies.enabled": {
           "type": "boolean",
@@ -94,6 +100,21 @@
           "default": "",
           "scope": "resource",
           "description": "Default C# namespace for files created with New Unity File. Leave empty to omit the namespace."
+        },
+        "unityForVSCode.findInFiles.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Open the Rider-like Find in Files window with Ctrl+Shift+F in Unity projects instead of the Search view."
+        },
+        "unityForVSCode.autoImport.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Add a missing `using` automatically while typing or pasting when exactly one namespace contains the type. Ambiguous types are offered as a quick fix."
+        },
+        "unityForVSCode.projectSync.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Add new scripts to (and remove deleted ones from) the .csproj files Unity generates, so the C# server sees them before Unity regenerates the projects."
         },
         "unityForVSCode.typeCompletion.enabled": {
           "type": "boolean",
@@ -152,22 +173,36 @@
         }
       }
     },
+    "configurationDefaults": {
+      "dotnet.codeLens.enableReferencesCodeLens": false
+    },
+    "viewsContainers": {
+      "panel": [
+        { "id": "unityForVSCodeResults", "title": "Find", "icon": "$(search)" }
+      ]
+    },
     "views": {
-      "explorer": [
-        { "id": "unityForVSCode.references", "name": "C# References", "when": "config.unityForVSCode.references.enabled" }
+      "unityForVSCodeResults": [
+        { "id": "unityForVSCode.results", "name": "Usages and Search Results", "when": "unityForVSCode.hasProjects" }
       ]
     },
     "keybindings": [
-      { "command": "unityForVSCode.showReferences", "key": "shift+f12", "when": "editorTextFocus && editorLangId == csharp && config.unityForVSCode.references.enabled" }
+      { "command": "unityForVSCode.showReferences", "key": "shift+f12", "when": "editorTextFocus && editorLangId == csharp && unityForVSCode.hasProjects && config.unityForVSCode.references.enabled" },
+      { "command": "unityForVSCode.findInFiles", "key": "ctrl+shift+f", "mac": "cmd+shift+f", "when": "unityForVSCode.hasProjects && config.unityForVSCode.findInFiles.enabled" }
     ],
     "submenus": [
       { "id": "unityForVSCode.newUnityFile", "label": "New Unity File" }
     ],
     "menus": {
       "editor/context": [
-        { "command": "unityForVSCode.showReferences", "when": "editorLangId == csharp && config.unityForVSCode.references.enabled", "group": "navigation@50" }
+        { "command": "unityForVSCode.showReferences", "when": "editorLangId == csharp && unityForVSCode.hasProjects && config.unityForVSCode.references.enabled", "group": "navigation@50" }
       ],
       "explorer/context": [
+        {
+          "command": "unityForVSCode.findInFolder",
+          "when": "explorerResourceIsFolder && resourceScheme == file && unityForVSCode.hasProjects",
+          "group": "4_search@1"
+        },
         {
           "command": "unityForVSCode.showFolderDependencies",
           "when": "explorerResourceIsFolder && resourceScheme == file && config.unityForVSCode.folderDependencies.enabled",
@@ -185,7 +220,10 @@
         { "command": "unityForVSCode.newEditorWindow", "group": "1_unity@3" }
       ],
       "commandPalette": [
-        { "command": "unityForVSCode.showReferences", "when": "config.unityForVSCode.references.enabled && editorLangId == csharp" },
+        { "command": "unityForVSCode.showReferences", "when": "unityForVSCode.hasProjects && editorLangId == csharp" },
+        { "command": "unityForVSCode.findInFiles", "when": "unityForVSCode.hasProjects" },
+        { "command": "unityForVSCode.findInFolder", "when": "false" },
+        { "command": "unityForVSCode.addMissingUsings", "when": "unityForVSCode.hasProjects && editorLangId == csharp" },
         { "command": "unityForVSCode.showFolderDependencies", "when": "false" },
         { "command": "unityForVSCode.newMonoBehaviour", "when": "false" },
         { "command": "unityForVSCode.newScriptableObject", "when": "false" },

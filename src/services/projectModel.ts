@@ -1,9 +1,10 @@
 import * as fs from 'fs/promises';
 import * as os from 'os';
 import * as path from 'path';
-import { CsprojInfo, parseCsproj, pathKey } from '../core/csproj';
+import { CsprojInfo, parseCsproj, pathKey, predefinedAssembly } from '../core/csproj';
+import { IndexedType } from '../core/typeIndex';
 
-export interface Visibility {
+interface Visibility {
   /** Origin keys (assemblies and source files) visible from a document; undefined means "everything". */
   origins?: Set<string>;
 }
@@ -39,25 +40,73 @@ export class ProjectModel {
 
   constructor(readonly root: string, private readonly editorPathSetting: string) {}
 
+  /** Reads all project files; the previous model stays in effect until the new one is complete. */
   async load(): Promise<void> {
-    this.csprojs = [];
-    this.fileOwner.clear();
-    this.byCsprojKey.clear();
-    this.visibilityCache.clear();
-    this.fallbackAssemblies = [];
+    const csprojs: CsprojInfo[] = [];
+    const fileOwner = new Map<string, CsprojInfo>();
+    const byCsprojKey = new Map<string, CsprojInfo>();
     const entries = await fs.readdir(this.root).catch(() => [] as string[]);
     for (const e of entries.filter((f) => f.toLowerCase().endsWith('.csproj'))) {
       const file = path.join(this.root, e);
       try {
         const info = parseCsproj(await fs.readFile(file, 'utf8'), file);
-        this.csprojs.push(info);
-        this.byCsprojKey.set(pathKey(file), info);
-        for (const f of info.compileFiles) this.fileOwner.set(pathKey(f), info);
+        csprojs.push(info);
+        byCsprojKey.set(pathKey(file), info);
+        for (const f of info.compileFiles) fileOwner.set(pathKey(f), info);
       } catch {
         // Unreadable project file: ignore, Unity regenerates them.
       }
     }
-    if (!this.csprojs.length) this.fallbackAssemblies = await this.findFallbackAssemblies();
+    this.fallbackAssemblies = csprojs.length ? [] : await this.findFallbackAssemblies();
+    this.csprojs = csprojs;
+    this.fileOwner = fileOwner;
+    this.byCsprojKey = byCsprojKey;
+    this.visibilityCache.clear();
+  }
+
+  /** Project a script compiles into according to Unity's rules, even if Unity has not regenerated it yet. */
+  async resolveOwner(file: string): Promise<CsprojInfo | undefined> {
+    const known = this.ownerOf(file);
+    if (known) return known;
+    const byAssembly = (name: string | undefined) =>
+      name === undefined ? undefined : this.csprojs.find((c) => c.assemblyName.toLowerCase() === name.toLowerCase());
+    for (let dir = path.dirname(file); path.relative(this.root, dir) && !path.relative(this.root, dir).startsWith('..'); dir = path.dirname(dir)) {
+      const names = await fs.readdir(dir).catch(() => [] as string[]);
+      const definition = names.find((n) => /\.(asmdef|asmref)$/i.test(n));
+      if (!definition) continue;
+      try {
+        const json = JSON.parse((await fs.readFile(path.join(dir, definition), 'utf8')).replace(/^\uFEFF/, ''));
+        if (/\.asmdef$/i.test(definition)) return byAssembly(json.name);
+        if (typeof json.reference === 'string' && !json.reference.startsWith('GUID:')) return byAssembly(json.reference);
+      } catch {
+        return undefined;
+      }
+      // An .asmref by GUID: any sibling script already known to Unity tells the assembly.
+      for (const n of names) {
+        const owner = n.toLowerCase().endsWith('.cs') ? this.ownerOf(path.join(dir, n)) : undefined;
+        if (owner) return owner;
+      }
+      return undefined;
+    }
+    return byAssembly(predefinedAssembly(path.relative(this.root, file)));
+  }
+
+  /** Registers a new script with its project in memory. */
+  adopt(file: string, owner: CsprojInfo): void {
+    if (this.fileOwner.has(pathKey(file))) return;
+    owner.compileFiles.push(file);
+    this.fileOwner.set(pathKey(file), owner);
+    this.visibilityCache.clear();
+  }
+
+  forget(file: string): CsprojInfo | undefined {
+    const key = pathKey(file);
+    const owner = this.fileOwner.get(key);
+    if (!owner) return undefined;
+    owner.compileFiles = owner.compileFiles.filter((f) => pathKey(f) !== key);
+    this.fileOwner.delete(key);
+    this.visibilityCache.clear();
+    return owner;
   }
 
   get hasCsprojs(): boolean {
@@ -81,7 +130,13 @@ export class ProjectModel {
     return this.fileOwner.get(pathKey(file));
   }
 
-  visibilityFor(file: string): Visibility {
+  /** Predicate telling whether a type can be used from `file`. Types of scripts Unity has not assigned yet are visible. */
+  visibleFrom(file: string): (type: IndexedType) => boolean {
+    const { origins } = this.visibilityFor(file);
+    return (t) => !origins || origins.has(t.origin) || (t.originKind === 'source' && !this.fileOwner.has(t.origin));
+  }
+
+  private visibilityFor(file: string): Visibility {
     const owner = this.ownerOf(file);
     if (!owner) return {};
     let origins = this.visibilityCache.get(owner);

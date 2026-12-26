@@ -21,6 +21,14 @@ export interface TypeDecl {
   parent?: TypeDecl;
   /** Names of methods declared directly in the type body. */
   methods: Set<string>;
+  /** Methods, constructors, properties and fields declared directly in the type body. */
+  members: MemberDecl[];
+}
+
+export interface MemberDecl {
+  name: string;
+  kind: 'method' | 'property' | 'field';
+  nameOffset: number;
 }
 
 export interface CSharpFileInfo {
@@ -198,6 +206,36 @@ export function stripGenerics(ref: string): string {
   return out.replace(/^global::/, '').replace(/\s+/g, '');
 }
 
+const BUILTIN_TYPES = new Set([
+  'bool', 'byte', 'sbyte', 'char', 'decimal', 'double', 'float', 'int', 'uint', 'long', 'ulong', 'short', 'ushort', 'object', 'string', 'void',
+]);
+
+/** Recognizes `Type Name` followed by `(`, `<T>(`, `{`, `=>`, `=` or `;`, and constructors. */
+function memberKindAt(tokens: Token[], i: number, typeName: string): MemberDecl['kind'] | undefined {
+  const previous = tokens[i - 1];
+  const isConstructor = tokens[i].value === typeName && tokens[i + 1]?.value === '(';
+  const afterType =
+    !!previous &&
+    ((previous.kind === 'id' && (!KEYWORDS.has(previous.value) || BUILTIN_TYPES.has(previous.value))) ||
+      (previous.value === '>' && tokens[i - 2]?.value !== '=') ||
+      (previous.value === ']' && (tokens[i - 2]?.value === '[' || tokens[i - 2]?.value === ',')) ||
+      previous.value === '?');
+  if (isConstructor ? previous?.value === 'new' || previous?.value === '~' : !afterType) return undefined;
+  let k = i + 1;
+  if (tokens[k]?.value === '<') {
+    let depth = 0;
+    for (; k < tokens.length; k++) {
+      if (tokens[k].value === '<') depth++;
+      else if (tokens[k].value === '>' && --depth === 0) { k++; break; }
+    }
+    return tokens[k]?.value === '(' ? 'method' : undefined;
+  }
+  if (tokens[k]?.value === '(') return 'method';
+  if (tokens[k]?.value === '{' || (tokens[k]?.value === '=' && tokens[k + 1]?.value === '>')) return 'property';
+  if (tokens[k]?.value === '=' || tokens[k]?.value === ';' || tokens[k]?.value === ',') return 'field';
+  return undefined;
+}
+
 export function scanCSharp(text: string): CSharpFileInfo {
   const clean = stripNonCode(text);
   const tokens = tokenize(clean);
@@ -318,6 +356,7 @@ export function scanCSharp(text: string): CSharpFileInfo {
           bodyEnd: -1,
           parent: currentType(),
           methods: new Set(),
+          members: [],
         };
         types.push(decl);
         pendingType = decl;
@@ -326,6 +365,10 @@ export function scanCSharp(text: string): CSharpFileInfo {
       }
       if (top?.kind === 'type' && tokens[i + 1]?.value === '(' && !KEYWORDS.has(t.value)) {
         top.type!.methods.add(t.value);
+      }
+      if (top?.kind === 'type' && top.type!.kind !== 'enum' && !KEYWORDS.has(t.value)) {
+        const kind = memberKindAt(tokens, i, top.type!.name);
+        if (kind) top.type!.members.push({ name: t.value, kind, nameOffset: t.pos });
       }
       continue;
     }

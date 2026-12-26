@@ -37,7 +37,11 @@ export function enclosingNamespaces(ns: string): string[] {
 export class TypeIndex {
   private readonly assemblies = new Map<string, IndexedType[]>();
   private readonly sources = new Map<string, IndexedType[]>();
+  private readonly nested = new Map<string, Set<string>>();
+  private readonly members = new Map<string, Set<string>>();
   private byFullName?: Map<string, IndexedType[]>;
+  private byName?: Map<string, IndexedType[]>;
+  private namespaces?: Set<string>;
   private flat?: IndexedType[];
 
   setAssembly(key: string, label: string, types: AssemblyType[]): void {
@@ -82,17 +86,33 @@ export class TypeIndex {
         usings: info.usings,
       }));
     this.sources.set(key, types);
+    this.members.set(key, new Set(info.types.flatMap((t) => t.members.map((m) => m.name))));
+    this.nested.set(key, new Set(info.types.filter((t) => t.parent).map((t) => t.name)));
     this.invalidate();
   }
 
   removeSourceFile(key: string): void {
+    this.nested.delete(key);
+    this.members.delete(key);
     if (this.sources.delete(key)) this.invalidate();
   }
 
-  clear(): void {
-    this.assemblies.clear();
-    this.sources.clear();
-    this.invalidate();
+  /** True when some source type declares a member with this name, so that `Name.` may be an inherited member. */
+  hasMember(name: string): boolean {
+    for (const names of this.members.values()) if (names.has(name)) return true;
+    return false;
+  }
+
+  /** Drops everything that is not in the given sets of origin keys. */
+  retain(assemblies: Set<string>, sources: Set<string>): void {
+    for (const key of [...this.assemblies.keys()]) if (!assemblies.has(key)) this.removeAssembly(key);
+    for (const key of [...this.sources.keys()]) if (!sources.has(key)) this.removeSourceFile(key);
+  }
+
+  /** True when some source file declares a nested type with this name (it may be inherited, so imports are a guess). */
+  hasNestedType(name: string): boolean {
+    for (const names of this.nested.values()) if (names.has(name)) return true;
+    return false;
   }
 
   get size(): number {
@@ -118,6 +138,27 @@ export class TypeIndex {
       }
     }
     return this.byFullName.get(fullName) ?? [];
+  }
+
+  /** True for every namespace that contains types, and all of its parents. */
+  isNamespace(name: string): boolean {
+    if (!this.namespaces) {
+      this.namespaces = new Set();
+      for (const ns of new Set(this.all().map((t) => t.namespace))) for (const n of enclosingNamespaces(ns)) this.namespaces.add(n);
+    }
+    return this.namespaces.has(name);
+  }
+
+  findByName(name: string): IndexedType[] {
+    if (!this.byName) {
+      this.byName = new Map();
+      for (const t of this.all()) {
+        const list = this.byName.get(t.name);
+        if (list) list.push(t);
+        else this.byName.set(t.name, [t]);
+      }
+    }
+    return this.byName.get(name) ?? [];
   }
 
   /** Resolves a type reference as written in code, using C# lookup rules (simplified). */
@@ -167,6 +208,8 @@ export class TypeIndex {
 
   private invalidate(): void {
     this.byFullName = undefined;
+    this.byName = undefined;
+    this.namespaces = undefined;
     this.flat = undefined;
   }
 }

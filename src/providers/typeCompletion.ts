@@ -4,6 +4,7 @@ import { pathKey } from '../core/csproj';
 import { fuzzyMatches } from '../core/fuzzy';
 import { IndexedType, enclosingNamespaces } from '../core/typeIndex';
 import { computeUsingInsertion } from '../core/usingInsert';
+import { hasCSharpServer } from '../services/csharpServer';
 import { UnityProject } from '../services/unityProject';
 
 const MAX_ITEMS = 400;
@@ -47,8 +48,8 @@ export class TypeCompletionProvider implements vscode.CompletionItemProvider {
 
     const info = scanCSharp(text);
     const imported = new Set([...info.usings, ...enclosingNamespaces(namespaceAt(info, offset))]);
-    const includeImported = config.get<boolean>('typeCompletion.includeImported', false);
-    const visibility = project.model.visibilityFor(document.uri.fsPath);
+    const includeImported = config.get<boolean>('typeCompletion.includeImported', false) || !hasCSharpServer();
+    const isVisible = project.model.visibleFrom(document.uri.fsPath);
     const self = pathKey(document.uri.fsPath);
 
     const seen = new Set<string>();
@@ -58,7 +59,7 @@ export class TypeCompletionProvider implements vscode.CompletionItemProvider {
       if (!fuzzyMatches(word, t.name)) continue;
       if (t.origin === self) continue;
       if (!includeImported && imported.has(t.namespace)) continue;
-      if (visibility.origins && !visibility.origins.has(t.origin)) continue;
+      if (!isVisible(t)) continue;
       const id = `${t.fullName}\`${t.arity}`;
       if (seen.has(id)) continue;
       seen.add(id);

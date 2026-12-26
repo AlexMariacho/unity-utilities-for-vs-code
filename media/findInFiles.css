@@ -1,0 +1,51 @@
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0; padding: 0; display: flex; flex-direction: column; overflow: hidden;
+  color: var(--vscode-foreground); background: var(--vscode-editor-background);
+  font: var(--vscode-font-size, 13px) var(--vscode-font-family, sans-serif);
+}
+header, footer { display: flex; align-items: center; gap: 8px; padding: 6px 14px; background: var(--vscode-sideBar-background); }
+h1 { font-size: 1em; font-weight: 600; margin: 0; }
+#summary { flex: 1; color: var(--vscode-descriptionForeground); }
+label { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+input[type=text], select {
+  color: var(--vscode-input-foreground); background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-input-border, var(--vscode-widget-border, transparent)); padding: 3px 6px; font: inherit; border-radius: 3px;
+}
+#mask { width: 150px; }
+input:disabled { opacity: .5; }
+:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
+button { font: inherit; color: var(--vscode-foreground); background: transparent; border: 1px solid transparent; border-radius: 4px; padding: 3px 8px; cursor: pointer; }
+button:hover { background: var(--vscode-toolbar-hoverBackground); }
+button[aria-pressed=true], button[aria-checked=true] { background: var(--vscode-inputOption-activeBackground); color: var(--vscode-inputOption-activeForeground); border-color: var(--vscode-inputOption-activeBorder); }
+.query { display: flex; gap: 2px; padding: 4px 14px; border-bottom: 1px solid var(--vscode-widget-border, var(--vscode-panel-border)); }
+#query { flex: 1; min-width: 0; border-color: transparent; background: transparent; font-size: 1.1em; }
+#query.invalid { border-color: var(--vscode-inputValidation-errorBorder); }
+.scopes { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; padding: 5px 14px; }
+#projectName { color: var(--vscode-descriptionForeground); }
+#nonSolutionLabel { margin-left: auto; }
+#directoryRow { display: flex; gap: 4px; padding: 0 14px 6px; }
+#directory { flex: 1; min-width: 0; }
+[hidden] { display: none !important; }
+main { flex: 3 1 0; min-height: 80px; position: relative; overflow: hidden; }
+#empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--vscode-descriptionForeground); padding: 0 20px; text-align: center; }
+#list { height: 100%; overflow-y: auto; }
+.row { display: flex; gap: 14px; height: 22px; line-height: 22px; padding: 0 14px; cursor: default; white-space: pre; }
+.row:hover { background: var(--vscode-list-hoverBackground); }
+.row[aria-selected=true] { background: var(--vscode-list-activeSelectionBackground); color: var(--vscode-list-activeSelectionForeground); }
+.row .text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-family: var(--vscode-editor-font-family, monospace); }
+.row .place { color: var(--vscode-descriptionForeground); flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; }
+.row[aria-selected=true] .place { color: inherit; }
+mark { color: inherit; background: var(--vscode-editor-findMatchHighlightBackground, rgba(234, 92, 0, .33)); border-radius: 2px; }
+#preview { flex: 2 1 0; min-height: 0; display: flex; flex-direction: column; border-top: 1px solid var(--vscode-panel-border); }
+#previewPath { padding: 3px 14px; color: var(--vscode-descriptionForeground); }
+#code { flex: 1; margin: 0; overflow: auto; font: var(--vscode-editor-font-size, 13px)/1.45 var(--vscode-editor-font-family, monospace); }
+#code div { padding-right: 14px; width: max-content; min-width: 100%; }
+#code .number { display: inline-block; width: 56px; padding-right: 14px; text-align: right; color: var(--vscode-editorLineNumber-foreground); user-select: none; }
+#code .target { background: var(--vscode-editor-lineHighlightBackground, var(--vscode-list-hoverBackground)); }
+footer { justify-content: flex-end; }
+.hint { color: var(--vscode-descriptionForeground); }
+.hint:first-child { margin-right: auto; }
+#openInView { border-color: var(--vscode-button-border, var(--vscode-widget-border, currentColor)); }
+#openInView:disabled { opacity: .5; cursor: default; }

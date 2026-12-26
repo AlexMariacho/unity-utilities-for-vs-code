@@ -2,10 +2,11 @@ import * as fs from 'fs/promises';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { AssetUsages, PrefabInstanceUsage, ScriptUsage, isTextSerialized, parseAssetUsages, parseMetaGuid } from '../core/assetParser';
-import { pathKey } from '../core/csproj';
+import { CsprojInfo, pathKey, updateCompileItems } from '../core/csproj';
 import { scanCSharp } from '../core/csharpSource';
 import { readAssemblyTypes } from '../core/metadataReader';
 import { TypeIndex } from '../core/typeIndex';
+import { pool, walkFiles } from './fileWalk';
 import { LiveData } from './liveData';
 import { ProjectModel } from './projectModel';
 import { UnityBridge } from './unityBridge';
@@ -31,14 +32,6 @@ interface IndexedAsset {
 
 const MAX_ASSET_SIZE = 64 * 1024 * 1024;
 const IGNORED_DIRS = /[\\/](Library|Temp|Logs|obj|UserSettings)[\\/]/i;
-
-async function pool<T>(items: T[], limit: number, fn: (item: T) => Promise<void>): Promise<void> {
-  let next = 0;
-  const worker = async () => {
-    while (next < items.length) await fn(items[next++]);
-  };
-  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
-}
 
 function assetKindOf(file: string): AssetKind | undefined {
   const ext = path.extname(file).toLowerCase();
@@ -70,6 +63,14 @@ export class UnityProject implements vscode.Disposable {
   private readonly disposables: vscode.Disposable[] = [this.changeEmitter];
   private changeTimer?: NodeJS.Timeout;
   private csprojTimer?: NodeJS.Timeout;
+  private syncTimer?: NodeJS.Timeout;
+  private watching = false;
+  private indexing?: Promise<void>;
+  /** Modification time of indexed assemblies, to skip unchanged ones when project files are regenerated. */
+  private readonly assemblyTimes = new Map<string, number>();
+  /** Indexed scripts: path key -> path. */
+  private readonly sourceFiles = new Map<string, string>();
+  private readonly pendingSync = new Map<CsprojInfo, { added: Set<string>; removed: Set<string> }>();
 
   constructor(readonly root: string, private readonly log: vscode.OutputChannel) {
     const config = vscode.workspace.getConfiguration('unityForVSCode');
@@ -92,6 +93,10 @@ export class UnityProject implements vscode.Disposable {
   async start(): Promise<void> {
     this.watch();
     if (vscode.workspace.getConfiguration('unityForVSCode').get<boolean>('bridge.enabled', true)) this.bridge.start();
+    await this.index();
+  }
+
+  private async index(): Promise<void> {
     await this.indexTypes();
     if (vscode.workspace.getConfiguration('unityForVSCode').get<boolean>('assetUsages.enabled', true)) {
       await this.indexAssets();
@@ -105,57 +110,94 @@ export class UnityProject implements vscode.Disposable {
     this.fileToGuid.clear();
     this.assets.clear();
     this.reverse = undefined;
-    await this.start();
+    this.assemblyTimes.clear();
+    await this.index();
   }
 
   // ---- Types -------------------------------------------------------------
 
+  /** Brings the type index up to date. Existing entries stay usable meanwhile. */
   async indexTypes(): Promise<void> {
+    // Runs strictly one after another: a later run must see the latest project files.
+    const run = (this.indexing ?? Promise.resolve()).then(() => this.updateTypes());
+    this.indexing = run.catch(() => undefined);
+    return run;
+  }
+
+  private async updateTypes(): Promise<void> {
     const started = Date.now();
     await this.model.load();
-    this.types.clear();
     const assemblies = this.model.allAssemblies();
     let failed = 0;
+    let read = 0;
     await pool(assemblies, 16, async (dll) => {
+      const key = pathKey(dll);
       try {
-        this.types.setAssembly(pathKey(dll), path.basename(dll, path.extname(dll)), readAssemblyTypes(await fs.readFile(dll)));
+        const { mtimeMs } = await fs.stat(dll);
+        if (this.types.hasAssembly(key) && this.assemblyTimes.get(key) === mtimeMs) return;
+        this.types.setAssembly(key, path.basename(dll, path.extname(dll)), readAssemblyTypes(await fs.readFile(dll)));
+        this.assemblyTimes.set(key, mtimeMs);
+        read++;
       } catch {
         failed++;
       }
     });
-    let sources = this.model.allSourceFiles();
-    if (!this.model.hasCsprojs) {
-      const found = await vscode.workspace.findFiles(new vscode.RelativePattern(this.root, '{Assets,Packages}/**/*.cs'));
-      sources = found.map((u) => u.fsPath);
+    // Scripts on disk that Unity has not added to a project yet belong to the index as well.
+    const isScript = (name: string) => name.toLowerCase().endsWith('.cs');
+    const onDisk = (await Promise.all(['Assets', 'Packages'].map((d) => walkFiles(path.join(this.root, d), isScript)))).flat();
+    if (this.model.hasCsprojs) {
+      for (const file of onDisk) {
+        if (this.model.ownerOf(file)) continue;
+        const owner = await this.model.resolveOwner(file);
+        if (owner) this.model.adopt(file, owner);
+      }
     }
-    await pool(sources, 32, (file) => this.indexSourceFile(file));
+    const sources = new Map([...this.model.allSourceFiles(), ...onDisk].map((f) => [pathKey(f), f]));
+    await pool([...sources.values()], 32, (file) => this.indexSourceFile(file));
+    this.types.retain(new Set(assemblies.map(pathKey)), new Set(sources.keys()));
+    for (const key of [...this.sourceFiles.keys()]) if (!sources.has(key)) this.sourceFiles.delete(key);
     this.typesReady = true;
     this.log.appendLine(
-      `[types] ${this.model.csprojs.length} csproj, ${assemblies.length - failed}/${assemblies.length} assemblies, ` +
-        `${sources.length} sources, ${this.types.size} types in ${Date.now() - started} ms`,
+      `[types] ${this.model.csprojs.length} csproj, ${assemblies.length - failed}/${assemblies.length} assemblies (${read} read), ` +
+        `${sources.size} sources, ${this.types.size} types in ${Date.now() - started} ms`,
     );
     this.fireChange();
   }
 
   private async indexSourceFile(file: string): Promise<void> {
     try {
-      this.types.setSourceFile(pathKey(file), path.basename(file), scanCSharp(await fs.readFile(file, 'utf8')));
+      this.indexSourceText(file, await fs.readFile(file, 'utf8'));
     } catch {
-      this.types.removeSourceFile(pathKey(file));
+      this.removeSource(file);
     }
+  }
+
+  /** All scripts of the project, including ones Unity has not picked up yet. */
+  scripts(): string[] {
+    return [...this.sourceFiles.values()];
+  }
+
+  /** Indexes text that may not be saved yet. */
+  indexSourceText(file: string, text: string): void {
+    this.sourceFiles.set(pathKey(file), file);
+    this.types.setSourceFile(pathKey(file), path.basename(file), scanCSharp(text));
+  }
+
+  private removeSource(file: string): void {
+    this.sourceFiles.delete(pathKey(file));
+    this.types.removeSourceFile(pathKey(file));
   }
 
   // ---- Assets ------------------------------------------------------------
 
   async indexAssets(): Promise<void> {
     const started = Date.now();
-    const included = (u: vscode.Uri) => !IGNORED_DIRS.test(path.sep + path.relative(this.root, u.fsPath));
-    const exclude = '**/{Library,Temp,Logs,obj,UserSettings}/**';
-    // Asset indexing must not depend on files.exclude (Unity projects commonly hide these files).
-    const metas = (await vscode.workspace.findFiles(new vscode.RelativePattern(this.root, '{Assets,Packages}/**/*.{cs,prefab}.meta'), exclude)).filter(included);
-    await pool(metas, 32, (u) => this.indexMeta(u.fsPath));
-    const assetFiles = (await vscode.workspace.findFiles(new vscode.RelativePattern(this.root, '{Assets,Packages}/**/*.{unity,prefab,asset}'), exclude)).filter(included);
-    await pool(assetFiles, 8, (u) => this.indexAsset(u.fsPath));
+    const list = (extensions: RegExp) =>
+      Promise.all(['Assets', 'Packages'].map((d) => walkFiles(path.join(this.root, d), (n) => extensions.test(n)))).then((l) => l.flat());
+    const metas = await list(/\.(cs|prefab)\.meta$/i);
+    await pool(metas, 32, (file) => this.indexMeta(file));
+    const assetFiles = await list(/\.(unity|prefab|asset)$/i);
+    await pool(assetFiles, 8, (file) => this.indexAsset(file));
     this.assetsReady = true;
     this.log.appendLine(`[assets] ${metas.length} meta, ${assetFiles.length} assets in ${Date.now() - started} ms`);
     this.fireChange();
@@ -273,13 +315,47 @@ export class UnityProject implements vscode.Disposable {
   // ---- Watching ----------------------------------------------------------
 
   private watch(): void {
-    if (this.disposables.length > 1) return;
+    if (this.watching) return;
+    this.watching = true;
     const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(this.root, '**/*.{cs,csproj,meta,unity,prefab,asset}'));
     const onEvent = (uri: vscode.Uri, deleted: boolean) => void this.onFileEvent(uri.fsPath, deleted);
     watcher.onDidCreate((u) => onEvent(u, false));
     watcher.onDidChange((u) => onEvent(u, false));
     watcher.onDidDelete((u) => onEvent(u, true));
     this.disposables.push(watcher);
+  }
+
+  /** Assigns a new script to its assembly, or removes a deleted one, without waiting for Unity. */
+  private async updateMembership(file: string, deleted: boolean): Promise<void> {
+    if (!this.model.hasCsprojs) return;
+    const known = this.model.ownerOf(file);
+    if (deleted ? !known : known) return;
+    const owner = deleted ? this.model.forget(file) : await this.model.resolveOwner(file);
+    if (!owner) return;
+    if (!deleted) this.model.adopt(file, owner);
+    if (!vscode.workspace.getConfiguration('unityForVSCode').get<boolean>('projectSync.enabled', true)) return;
+    const pending = this.pendingSync.get(owner) ?? { added: new Set<string>(), removed: new Set<string>() };
+    this.pendingSync.set(owner, pending);
+    (deleted ? pending.removed : pending.added).add(file);
+    (deleted ? pending.added : pending.removed).delete(file);
+    clearTimeout(this.syncTimer);
+    this.syncTimer = setTimeout(() => void this.syncProjectFiles(), 500);
+  }
+
+  private async syncProjectFiles(): Promise<void> {
+    const pending = [...this.pendingSync];
+    this.pendingSync.clear();
+    for (const [project, { added, removed }] of pending) {
+      try {
+        const text = await fs.readFile(project.file, 'utf8');
+        const updated = updateCompileItems(text, project.file, [...added], [...removed]);
+        if (updated === undefined) continue;
+        await fs.writeFile(project.file, updated, 'utf8');
+        this.log.appendLine(`[project] ${path.basename(project.file)}: +${added.size} -${removed.size} scripts`);
+      } catch (err) {
+        this.log.appendLine(`[project] ${path.basename(project.file)}: ${err instanceof Error ? err.message : err}`);
+      }
+    }
   }
 
   private async onFileEvent(file: string, deleted: boolean): Promise<void> {
@@ -293,8 +369,9 @@ export class UnityProject implements vscode.Disposable {
     }
     if (IGNORED_DIRS.test(path.sep + path.relative(this.root, file))) return;
     if (ext === '.cs') {
-      if (deleted) this.types.removeSourceFile(pathKey(file));
+      if (deleted) this.removeSource(file);
       else await this.indexSourceFile(file);
+      await this.updateMembership(file, deleted);
     } else if (ext === '.meta') {
       if (!/\.(cs|prefab)\.meta$/i.test(file)) return;
       await this.indexMeta(file);
@@ -319,6 +396,7 @@ export class UnityProject implements vscode.Disposable {
   dispose(): void {
     clearTimeout(this.changeTimer);
     clearTimeout(this.csprojTimer);
+    clearTimeout(this.syncTimer);
     for (const d of this.disposables) d.dispose();
   }
 }
