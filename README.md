@@ -6,7 +6,9 @@
 
 ## Установка
 
-Для полного набора возможностей установите расширение VS Code и пакет Unity ниже. VS Code 1.90 или новее; для сборки расширения нужны Node.js и npm.
+**Полная инструкция для RSCode и VS Code, с проверкой и решением проблем: [INSTALL.md](INSTALL.md).** Нужны три части: это расширение, C#-сервер и пакет Unity.
+
+VS Code 1.90 или новее; для сборки расширения нужны Node.js и npm.
 
 ### Расширение VS Code
 
@@ -18,10 +20,14 @@ cd unity-utilities-for-vs-code
 npm ci
 npm run compile
 npx --yes @vscode/vsce package
-code --install-extension unity-utilities-for-vs-code-0.4.1.vsix
+code --install-extension unity-utilities-for-vs-code-0.5.0.vsix
 ```
 
 Вместо последней команды можно выбрать **Extensions: Install from VSIX...** в палитре команд и указать созданный файл. При обновлении повторите сборку из новой версии репозитория и установку VSIX. Расширение не опубликовано в Marketplace; установка из VSIX не обеспечивает автоматическое обновление.
+
+### C#-сервер
+
+Переход к определению, ошибки и счётчики использований даёт отдельное расширение: `ms-dotnettools.csharp` в VS Code, `muhammad-sammy.csharp` в RSCode и других форках. Если его нет, плагин предложит установку (команда `Unity: Install C# Language Server`).
 
 ### Пакет Unity
 
@@ -33,9 +39,15 @@ https://github.com/AlexMariacho/unity-utilities-for-vs-code.git?path=/unity-pack
 
 Для установки конкретной версии добавьте `#<tag-or-commit>` в конце URL. Для Git-зависимости Unity должен быть доступен Git. Если ранее был установлен пакет `com.babushkin.vscode-bridge` или `com.mariachodev.vscode-bridge`, сначала удалите его: одновременная установка старого и нового пакетов запускает два моста. Затем откройте Unity-проект в VS Code.
 
-## Возможности (v0.1)
+## Возможности
 
-- **Список использований C#.** Включите `unityForVSCode.references.enabled` и нажмите `Shift+F12` на символе C#. В Explorer появится список использований с группировкой по файлам, строками кода и переходом к выбранному месту. Данные предоставляет установленный C# language server. Встроенный CodeLens и другие команды VS Code не заменяются; при выключенной настройке `Shift+F12` работает как обычно.
+- **Авто-`using`.** Набрали `private PlayerController _player` — `using` добавится сам, если тип с таким именем есть ровно в одном пространстве имён. Работает и при вставке кода.
+  Если вариантов несколько — `Ctrl+.` предложит каждый; `Unity: Import All Missing Types` исправляет весь файл. Удалённый вами `using` повторно не добавляется. Настройка `unityForVSCode.autoImport.enabled`.
+- **Новые классы видны сразу.** Созданный скрипт попадает в индекс и в `.csproj` своей сборки (по `.asmdef` / `.asmref` / папкам `Editor` и `Plugins`), не дожидаясь, пока Unity перегенерирует проекты. Настройка `unityForVSCode.projectSync.enabled`.
+- **Find in Files** (`Ctrl+Shift+F`). Окно в духе Rider: маска файлов, `Cc` / `W` / `.*`, область Solution / Project / Directory / Scope, превью. `Enter` открывает место и закрывает окно (если не нажат Pin), `Ctrl+Enter` переносит результаты в нижнюю панель **Find**. Стандартный поиск вернётся, если выключить `unityForVSCode.findInFiles.enabled`.
+  Сцены и префабы ищутся, только если они указаны в маске.
+- **Использования.** Над классами, методами и свойствами — «N usages»; клик или `Shift+F12` открывает компактный список: файл, строка, код — без окна с превью. Единственное использование открывается сразу, булавка переносит список в панель **Find**.
+  Заменяет CodeLens ссылок расширения C#. Чтобы вернуть его, выключите `unityForVSCode.references.enabled` и включите `dotnet.codeLens.enableReferencesCodeLens`.
 - **Зависимости C# файлов.** Включите `unityForVSCode.folderDependencies.enabled` и в контекстном меню папки Explorer выберите `Unity: Show C# Folder Dependencies`. Диаграмма показывает связи от файла использования к файлу объявления класса, интерфейса, структуры или enum внутри выбранной папки и её подпапок. Анализ выполняется по запросу через document symbols и references C# language server, без отдельного индекса; полнота зависит от загруженного проекта и провайдера. Построение можно отменить между запросами.
 - **New Unity File.** В контекстном меню папки или файла в Explorer выберите `New Unity File` → `MonoBehaviour`, `ScriptableObject` или `EditorWindow` и введите имя класса. Скрипт создаётся рядом с выбранным элементом и открывается в редакторе; существующие файлы не перезаписываются. Код `EditorWindow` ограничен директивой `UNITY_EDITOR`. Настройка `unityForVSCode.defaultNamespace` задаёт пространство имён создаваемых файлов; пустое значение (по умолчанию) не добавляет `namespace`.
 - **Event-функции Unity.** Внутри класса-наследника `MonoBehaviour` / `ScriptableObject` / `Editor` / `EditorWindow` / `AssetPostprocessor`
